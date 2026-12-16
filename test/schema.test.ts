@@ -91,6 +91,33 @@ describe("output schema variance inverts", () => {
 });
 
 describe("nested schemas", () => {
+  it("detects required names without declared property schemas", () => {
+    const optional = { type: "object" };
+    const required = { type: "object", required: ["a", "toString"] };
+    const paths = ["t.a", "t.toString"];
+    expect(breaking(optional, required).map((change) => change.path)).toEqual(paths);
+    expect(ids(optional, required)).toEqual(["T-OPT-TO-REQ", "T-OPT-TO-REQ"]);
+    expect(breaking(required, optional)).toHaveLength(0);
+    expect(breaking(optional, required, output)).toHaveLength(0);
+    expect(breaking(required, optional, output).map((change) => change.path)).toEqual(
+      paths,
+    );
+    expect(ids(required, optional, output)).toEqual([
+      "T-OUT-REQ-REMOVE",
+      "T-OUT-REQ-REMOVE",
+    ]);
+    expect(ids(required, required)).toEqual([]);
+  });
+
+  it("detects an undeclared required name alongside nested declared properties", () => {
+    const nested = { type: "object", properties: { existing: {} } };
+    const base = { properties: { nested } };
+    const revision = { properties: { nested: { ...nested, required: ["toString"] } } };
+    expect(breaking(base, revision).map((change) => change.path)).toEqual([
+      "t.nested.toString",
+    ]);
+  });
+
   it("recurses into nested object properties", () => {
     const base = {
       type: "object",
