@@ -319,17 +319,20 @@ function diffProperties(
 ): void {
   const bProps = props(b);
   const rProps = props(r);
-  if (!bProps && !rProps) return;
-
   const bRequired = requiredSet(b);
   const rRequired = requiredSet(r);
-  const names = new Set([...Object.keys(bProps ?? {}), ...Object.keys(rProps ?? {})]);
+  const names = new Set([
+    ...Object.keys(bProps ?? {}),
+    ...Object.keys(rProps ?? {}),
+    ...bRequired,
+    ...rRequired,
+  ]);
   const input = ctx.role === "input";
 
   for (const name of names) {
     const childPath = `${path}.${name}`;
-    const inBase = bProps ? name in bProps : false;
-    const inRev = rProps ? name in rProps : false;
+    const inBase = bProps !== null && Object.hasOwn(bProps, name);
+    const inRev = rProps !== null && Object.hasOwn(rProps, name);
 
     if (inBase && !inRev) {
       if (input)
@@ -365,10 +368,12 @@ function diffProperties(
       continue;
     }
 
-    // Present in both: recurse, then compare required transition.
-    out.push(
-      ...diffSchema(childPath, asSchema(bProps![name]), asSchema(rProps![name]), ctx),
-    );
+    // Compare requirements even when neither side declares a property schema.
+    if (inBase && inRev) {
+      out.push(
+        ...diffSchema(childPath, asSchema(bProps[name]), asSchema(rProps[name]), ctx),
+      );
+    }
 
     const wasReq = bRequired.has(name);
     const nowReq = rRequired.has(name);
